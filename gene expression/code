@@ -1,0 +1,107 @@
+
+import random
+
+# 1. Get user input
+n = int(input("Enter number of appliances: "))
+
+names = []
+power = []
+
+for i in range(n):
+    names.append(input(f"Enter appliance {i+1} name: "))
+    power.append(float(input("Enter power consumption (kW): ")))
+
+rates = list(map(float, input(
+    "Enter 6 electricity rates separated by spaces: "
+).split()))
+
+limit = float(input("Enter maximum load (kW): "))
+
+POP_SIZE = 20
+GENERATIONS = int(input("Enter number of generations: "))
+MUTATION_RATE = 0.1
+CROSSOVER_RATE = 0.8
+
+# 2. Generate population
+def create_population():
+    return [
+        [random.randint(0, 5) for _ in range(n)]
+        for _ in range(POP_SIZE)
+    ]
+
+# 3. Fitness calculation
+def fitness(chromosome):
+    cost = 0
+    load = [0] * 6
+
+    for i in range(n):
+        slot = chromosome[i]
+        cost += power[i] * rates[slot]
+        load[slot] += power[i]
+
+    penalty = sum(1 for x in load if x > limit)
+
+    return cost + 1000 * penalty
+
+# 4. Selection
+def selection(population):
+    a, b = random.sample(population, 2)
+    return a[:] if fitness(a) < fitness(b) else b[:]
+
+# 5. Crossover
+def crossover(p1, p2):
+    if n > 1 and random.random() < CROSSOVER_RATE:
+        point = random.randint(1, n-1)
+        return (p1[:point] + p2[point:],
+                p2[:point] + p1[point:])
+
+    return p1[:], p2[:]
+
+# 6. Mutation
+def mutation(chromosome):
+    for i in range(n):
+        if random.random() < MUTATION_RATE:
+            chromosome[i] = random.randint(0, 5)
+    return chromosome
+
+# 7. Main GEA
+population = create_population()
+best_solution = None
+best_cost = float('inf')
+
+for _ in range(GENERATIONS):
+
+    for chromosome in population:
+        score = fitness(chromosome)
+
+        if score < best_cost:
+            best_cost = score
+            best_solution = chromosome[:]
+
+    new_population = [best_solution[:]]
+
+    while len(new_population) < POP_SIZE:
+        p1 = selection(population)
+        p2 = selection(population)
+
+        c1, c2 = crossover(p1, p2)
+
+        new_population.extend([
+            mutation(c1), mutation(c2)
+        ])
+
+    population = new_population[:POP_SIZE]
+
+# 8. Display final result only
+actual_cost = sum(
+    power[i] * rates[best_solution[i]]
+    for i in range(n)
+)
+
+print("\n--- OPTIMIZED ELECTRICITY SCHEDULE ---")
+
+for i in range(n):
+    print(names[i], "-> Time Slot", best_solution[i])
+
+print("\nMinimum Electricity Cost: Rs.", actual_cost)
+print("Best Fitness:", best_cost)
